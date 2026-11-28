@@ -16,14 +16,20 @@ import { toast } from "sonner";
 import { Card, CardContent } from "../ui/card";
 import Image from "next/image";
 import { UploadButton } from "@/lib/uploadthing";
+import { createTeacherTask, updateTeacherTask } from "@/lib/actions/teacher.action";
 
-const CreateTaskForm = ({type, task, taskId}:{
+const CreateTaskForm = ({type, task, taskId, mode}:{
     type: 'Create' | 'Update',
     task?: Task,
-    taskId?: string
+    taskId?: string,
+    mode?: 'admin' | 'teacher'
 }) => {
 
     const router = useRouter();
+    const redirectPath =
+        mode === "teacher"
+            ? "/teacher/subjects"
+            : "/admin/tasks";
     const searchParams = useSearchParams();
     const subjectId = searchParams.get("subjectId");
 
@@ -43,14 +49,20 @@ const CreateTaskForm = ({type, task, taskId}:{
                 toast.error('Subject is required');
                 return;
             }
-            const res = await createTask({
+            const data = {
                 ...values,
                 subjectId
-            });
+            }
+
+            const res = 
+                mode === "teacher" 
+                ? await createTeacherTask(data)
+                : await createTask(data);
 
             if (res.success) {
                 toast.success(res.message);
-                router.push('/admin/tasks')
+                router.push(redirectPath);
+                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -64,14 +76,20 @@ const CreateTaskForm = ({type, task, taskId}:{
                 return;
             }
 
-            const res = await updateTask({
+            const data = {
                 ...values,
                 id: taskId,
-            });
+            }
+
+            const res = 
+                mode === "teacher" 
+                ? await updateTeacherTask(data)
+                : await updateTask(data)
 
             if (res.success) {
                 toast.success(res.message);
-                router.push('/admin/tasks')
+                router.push(redirectPath);
+                router.refresh();
             } else {
                 toast.error(res.message);
             }

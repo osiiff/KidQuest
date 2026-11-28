@@ -96,6 +96,13 @@ const UserButton = async ({ variant = "default" }: { variant?: "default" | "comp
                             </Link>
                         </DropdownMenuItem>
                     )}
+                    {session?.user?.role === 'teacher' && (
+                        <DropdownMenuItem asChild>
+                            <Link href='/teacher' className="flex min-h-11 w-full min-w-0 items-center rounded-xl px-3 py-2.5 text-sm leading-5 font-normal whitespace-nowrap text-[#35336f]">
+                            Teacher Panel
+                            </Link>
+                        </DropdownMenuItem>
+                    )}
                     <DropdownMenuSeparator className="mx-0 my-2" />
                     <form action={signOutUser} className="w-full min-w-0">
                         <DropdownMenuItem asChild>
