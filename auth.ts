@@ -89,6 +89,22 @@ export const config = {
         token.name = session.user.name;
       }
 
+      if (trigger === "update" && token.sub) {
+        const updatedUser = await prisma.user.findUnique({
+          where: {
+            id: token.sub,
+          },
+          select: {
+            role: true
+          },
+        });
+
+        if(updatedUser) {
+          token.role = updatedUser.role
+        }
+
+      }
+
       return token;
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

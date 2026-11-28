@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import * as jsxRuntime from "react/jsx-runtime";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { DropdownMenu as RadixDropdownMenu } from "radix-ui";
 
 // Run the actual server modules with isolated auth/cache/DB dependencies.
 // No Next server, account credentials, database writes or browser are required.
@@ -132,16 +136,49 @@ test("account menu follows the confirmed guest/user/admin session on desktop and
     for (const role of [null, "user", "admin", null, "user"]) {
       session = role ? { user: { id: "test-user", name: "Test", email: "test@example.invalid", role } } : null;
       const tree = await UserButton({ variant });
-      const profileButtons = findNodes(tree, "button").filter((node) => node.props["aria-label"] === "Open profile menu");
+      const profileButtons = findNodes(tree, "DropdownMenuTrigger").filter((node) => node.props["aria-label"] === "Open profile menu");
       const links = findNodes(tree, Link).map((node) => node.props.href);
       assert.equal(profileButtons.length, role ? 1 : 0);
       assert.equal(links.includes("/sign-in"), !role);
       assert.equal(links.includes("/admin/overview"), role === "admin");
       if (role) {
+        assert.equal(profileButtons[0].props.asChild, undefined);
+        assert.equal(profileButtons[0].props.children, "T");
         assert.equal(links.includes("/user/profile"), true);
         assert.equal(links.includes("/user/subscriptions"), true);
         assert.equal(findNodes(tree, "form").length, 1);
       }
     }
+  }
+});
+
+test("real Radix SSR emits one profile button with repeatable IDs and no nested interactive child", async () => {
+  const { default: UserButton } = loadModule("components/shared/header/user-button.tsx", {
+    "react/jsx-runtime": jsxRuntime,
+    "@/auth": { auth: async () => ({ user: { name: "Test", role: "user" } }) },
+    "@/components/ui/dropdown-menu": {
+      DropdownMenu: RadixDropdownMenu.Root,
+      DropdownMenuTrigger: RadixDropdownMenu.Trigger,
+      DropdownMenuContent: ({ children }) => createElement(RadixDropdownMenu.Portal, null,
+        createElement(RadixDropdownMenu.Content, null, children)),
+      DropdownMenuItem: RadixDropdownMenu.Item,
+      DropdownMenuLabel: RadixDropdownMenu.Label,
+      DropdownMenuSeparator: RadixDropdownMenu.Separator,
+    },
+    "@/lib/actions/user.actions": { signOutUser: async () => {} },
+    "lucide-react": { Plus: "svg" },
+    "next/link": { __esModule: true, default: "a" },
+    "@/components/ui/sheet": { SheetClose: "span" },
+  });
+  for (const variant of ["default", "compact"]) {
+    const first = renderToString(await UserButton({ variant }));
+    const second = renderToString(await UserButton({ variant }));
+    assert.equal(first, second);
+    assert.equal((first.match(/<button\b/g) ?? []).length, 1);
+    assert.match(first, /aria-label="Open profile menu"/);
+    assert.match(first, /aria-haspopup="menu"/);
+    assert.match(first, /aria-expanded="false"/);
+    assert.match(first, /data-state="closed"/);
+    assert.match(first, />T<\/button>/);
   }
 });

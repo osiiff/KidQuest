@@ -64,10 +64,8 @@ const UserButton = async ({ variant = "default" }: { variant?: "default" | "comp
         <div className={variant === "compact" ? "flex size-11 flex-none items-center justify-center" : "flex shrink-0 items-center gap-3"}>
             {variant !== "compact" && subscriptionLink}
             <DropdownMenu>
-                <DropdownMenuTrigger asChild >
-                    <button aria-label="Open profile menu" className={variant === "compact" ? "inline-flex size-11 min-h-11 min-w-11 flex-none items-center justify-center rounded-full bg-linear-to-br from-[#9b8cff] to-[#7465f0] p-0 text-base font-bold text-white shadow-[0_14px_26px_rgba(116,101,240,0.28)] transition-shadow hover:shadow-[0_20px_34px_rgba(116,101,240,0.34)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" : "flex shrink-0 items-center btn-primary rounded-full"} type="button">
-                        {firstInitial}
-                    </button>
+                <DropdownMenuTrigger aria-label="Open profile menu" className={variant === "compact" ? "inline-flex size-11 min-h-11 min-w-11 flex-none items-center justify-center rounded-full bg-linear-to-br from-[#9b8cff] to-[#7465f0] p-0 text-base font-bold text-white shadow-[0_14px_26px_rgba(116,101,240,0.28)] transition-shadow hover:shadow-[0_20px_34px_rgba(116,101,240,0.34)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" : "flex shrink-0 items-center btn-primary rounded-full"} type="button">
+                    {firstInitial}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-64 min-w-0 max-w-[calc(100vw-2rem)] max-h-[min(var(--radix-dropdown-menu-content-available-height),calc(100dvh-2rem))] overflow-y-auto overscroll-contain rounded-2xl bg-white p-2 shadow-[0_8px_24px_rgba(92,84,170,0.14)]" align="end" sideOffset={8} collisionPadding={16} avoidCollisions forceMount>
                     <DropdownMenuLabel className="min-w-0 px-3 py-2">

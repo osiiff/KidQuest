@@ -42,6 +42,8 @@ model Task {
   updatedAt DateTime @updatedAt
   
   questions Question[]
+  teacherId String? @db.Uuid
+  teacher   User?   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 }
 
 model Question {
@@ -71,7 +73,9 @@ model User {
   account        Account[]
   session        Session[]
   subscription   Subscription[]
+  teacherTaks    Task[]
 }
+
 
 model Account {
   userId            String  @db.Uuid

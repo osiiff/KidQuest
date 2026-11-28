@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@/auth";
+import { auth, updateSession } from "@/auth";
 import { prisma } from "../prisma";
 import z from "zod";
 import { subscriptionPlanSchema } from "../validators";
@@ -142,16 +142,31 @@ export async function approveSubscriptionPayment(data: { orderId: string }) {
       endDate.setFullYear(endDate.getFullYear() + 1);
     }
 
-    await prisma.subscription.update({
-      where: {
-        id: latestSubscription.id,
-      },
-      data: {
-        status: "ACTIVE",
-        startDate: startDate,
-        endDate: endDate,
-      },
-    });
+    await prisma.$transaction(async (tx) => {
+      await tx.subscription.update({
+        where: {
+          id: latestSubscription.id,
+        }, 
+        data: {
+          status: 'ACTIVE',
+          startDate,
+          endDate,
+        },
+      });
+
+      await tx.user.updateMany({
+        where: {
+          id: userId,
+          role: "user",
+        },
+        data: {
+          role: "teacher"
+        }
+      })
+
+    })
+
+    await updateSession({});
 
     return {
       success: true,
