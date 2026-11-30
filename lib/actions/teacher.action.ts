@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { requireTeacher } from "../guards/teacher.guards";
 import { prisma } from "../prisma";
 import z from "zod";
-import { insertTasksSchema, updateTasksSchema } from "../validators";
+import { insertQuestionSchema, insertTasksSchema, updateTasksSchema } from "../validators";
 import { revalidatePath } from "next/cache";
 import { formatError } from "../format-error";
 
@@ -154,6 +154,112 @@ export async function deleteTeacherTask(taskId: string) {
             message: formatError(error)
         }
     }
+}
+
+export async function createTeacherQuestion(data: z.infer<typeof insertQuestionSchema>) {
+    try {
+        const teacher = await requireTeacher();
+
+        const question = insertQuestionSchema.parse(data);
+
+        const task = await prisma.task.findFirst({
+            where: {
+                id: question.taskId,
+                teacherId: teacher.id
+            },
+        });
+
+        if(!task) throw new Error("Task not found");
+
+        await prisma.question.create({
+            data: {
+                text: question.text,
+                options: question.options,
+                correctAnswer: question.correctAnswer,
+                taskId: task.id
+            },
+        });
+
+        revalidatePath('/teacher/subjects');
+
+        return {
+            success: true,
+            message: "Question created successfully"
+        }
+
+    } catch (error) {
+        return {
+            success: false,
+            message: formatError(error)
+        }
+    }
+}
+
+export async function updateTeacherQuestion(
+  data: z.infer<typeof insertQuestionSchema> & {
+    id: string;
+  }
+) {
+  try {
+    const teacher = await requireTeacher();
+
+    const question = insertQuestionSchema.parse(data);
+
+    await prisma.question.update({
+      where: {
+        id: data.id,
+        task: {
+          teacherId: teacher.id,
+        },
+      },
+      data: {
+        text: question.text,
+        options: question.options,
+        correctAnswer: question.correctAnswer,
+      },
+    });
+
+    revalidatePath("/teacher/subjects");
+
+    return {
+      success: true,
+      message: "Question updated successfully",
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: formatError(error),
+    };
+  }
+}
+
+export async function deleteTeacherQuestion(
+  questionId: string
+) {
+  try {
+    const teacher = await requireTeacher();
+
+    await prisma.question.delete({
+      where: {
+        id: questionId,
+        task: {
+          teacherId: teacher.id,
+        },
+      },
+    });
+
+    revalidatePath("/teacher/subjects");
+
+    return {
+      success: true,
+      message: "Question deleted successfully",
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: formatError(error),
+    };
+  }
 }
 
 
