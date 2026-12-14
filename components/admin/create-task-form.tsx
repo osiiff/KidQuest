@@ -113,7 +113,7 @@ const CreateTaskForm = ({type, task, taskId, mode}:{
                             <FieldLabel className="hero-text">Title</FieldLabel>
                             <Input
                             {...field}
-                            placeholder="Enter subject name"
+                            placeholder="Enter task name"
                             aria-invalid={fieldState.invalid}
                             className="border-rounded bg-blue-50"
                             />
@@ -131,7 +131,7 @@ const CreateTaskForm = ({type, task, taskId, mode}:{
                             <FieldLabel className="hero-text">Slug</FieldLabel>
                             <Input
                             {...field}
-                            placeholder="Enter subject slug"
+                            placeholder="Enter task slug"
                             aria-invalid={fieldState.invalid}
                             className="border-rounded bg-blue-50"
                             />
@@ -165,7 +165,7 @@ const CreateTaskForm = ({type, task, taskId, mode}:{
                             <CardContent className="space-y-2 mt-2 min-h-48">
                                 <div className="flex-start space-x-2">
                                     {image && (
-                                    <Image src={image} alt="product image" className="w-20 h-20 object-cover object-center" width={100} height={100}/>
+                                    <Image src={image} alt="task image" className="w-20 h-20 object-cover object-center" width={100} height={100}/>
                                     )}
                                 </div>
                                 <UploadButton endpoint='imageUploader' onClientUploadComplete={(res: {url: string}[]) => {
@@ -192,7 +192,7 @@ const CreateTaskForm = ({type, task, taskId, mode}:{
                             <FieldLabel className="hero-text">Description</FieldLabel>
                             <Input
                             {...field}
-                            placeholder="Enter subject description"
+                            placeholder="Enter task description"
                             aria-invalid={fieldState.invalid}
                             className="border-rounded bg-blue-50"
                             />

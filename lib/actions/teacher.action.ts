@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { requireTeacher } from "../guards/teacher.guards";
 import { prisma } from "../prisma";
 import z from "zod";
-import { insertQuestionSchema, insertTasksSchema, updateTasksSchema } from "../validators";
+import { insertQuestionSchema, insertTasksSchema, updateQuestionSchema, updateTasksSchema } from "../validators";
 import { revalidatePath } from "next/cache";
 import { formatError } from "../format-error";
 
@@ -196,18 +196,16 @@ export async function createTeacherQuestion(data: z.infer<typeof insertQuestionS
 }
 
 export async function updateTeacherQuestion(
-  data: z.infer<typeof insertQuestionSchema> & {
-    id: string;
-  }
+  data: z.infer<typeof updateQuestionSchema>
 ) {
   try {
     const teacher = await requireTeacher();
 
-    const question = insertQuestionSchema.parse(data);
+    const question = updateQuestionSchema.parse(data);
 
     await prisma.question.update({
       where: {
-        id: data.id,
+        id: question.id,
         task: {
           teacherId: teacher.id,
         },
@@ -260,6 +258,17 @@ export async function deleteTeacherQuestion(
       message: formatError(error),
     };
   }
+}
+
+export async function getTeacherTaskById(taskId: string) {
+    const teacher = await requireTeacher();
+
+    return await prisma.task.findFirst({
+        where: {
+            id: taskId,
+            teacherId: teacher.id
+        }
+    })
 }
 
 
