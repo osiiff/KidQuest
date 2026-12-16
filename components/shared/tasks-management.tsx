@@ -23,6 +23,7 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { deleteTeacherQuestion, deleteTeacherTask } from "@/lib/actions/teacher.action";
+import ShareTaskButton from "./share-task-button";
 
 type SubjectWithTasks = Prisma.SubjectGetPayload<{
   include: {
@@ -210,6 +211,9 @@ const TasksManagement = ({
                             <Plus />
                             </Link>
                           </button>
+                          {isTeacher && (
+                                <ShareTaskButton taskId={task.id} />
+                            )}
                         </div>
                       </CollapsibleContent>
                     </Collapsible>

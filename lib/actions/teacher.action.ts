@@ -25,37 +25,6 @@ export async function getTeacherSubjects() {
   });
 }
 
-export async function shareTeacherTask(taskId: string) {
-    const teacher = await requireTeacher();
-
-    const task = await prisma.task.findFirst({
-        where: {
-            id: taskId,
-            teacherId: teacher.id
-        },
-    });
-
-    if(!task) {
-        throw new Error("Task not found")
-    }
-
-    if(task.shareToken) {
-        return task.shareToken
-    }
-
-    const updatedTask = await prisma.task.update({
-        where: {
-            id: taskId,
-            teacherId: teacher.id,
-        },
-        data: {
-            shareToken: randomUUID(),
-        },
-    });
-
-    return updatedTask.shareToken!;
-}
-
 export async function createTeacherTask(data: z.infer<typeof insertTasksSchema>) {
     try {
         const teacher = await requireTeacher();
@@ -270,5 +239,165 @@ export async function getTeacherTaskById(taskId: string) {
         }
     })
 }
+
+export async function getTeacherQuestionById(questionId: string) {
+    const teacher = await requireTeacher();
+
+    return await prisma.question.findFirst({
+        where: {
+            id: questionId,
+            task: {
+                teacherId: teacher.id
+            }
+        }
+    })
+}
+
+export async function shareTeacherTask(taskId: string) {
+  try {
+    const teacher = await requireTeacher();
+
+    const task = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        teacherId: teacher.id,
+      },
+    });
+
+    if (!task) {
+      throw new Error("Task not found");
+    }
+
+    if (task.shareToken) {
+      return {
+        success: true,
+        token: task.shareToken,
+      };
+    }
+
+    await prisma.task.updateMany({
+      where: {
+        id: taskId,
+        teacherId: teacher.id,
+        shareToken: null,
+      },
+      data: {
+        shareToken: randomUUID(),
+      },
+    });
+
+    const updatedTask = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        teacherId: teacher.id,
+      },
+    });
+
+    if (!updatedTask?.shareToken) {
+      throw new Error("Could not share task");
+    }
+
+    revalidatePath("/teacher/subjects");
+
+    return {
+      success: true,
+      token: updatedTask.shareToken,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: formatError(error),
+    };
+  }
+}
+
+export async function getSharedTask(token: string) {
+  return await prisma.task.findFirst({
+    where: {
+      shareToken: token,
+      teacher: {
+        role: "teacher",
+        subscription: {
+          some: {
+            status: "ACTIVE",
+            endDate: {
+              gt: new Date(),
+            },
+          },
+        },
+      },
+    },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      image: true,
+      difficulty: true,
+      ageGroup: true,
+      questions: {
+        select: {
+          id: true,
+          text: true,
+          options: true,
+        },
+        orderBy: {
+          createdAt: "asc",
+        },
+      },
+    },
+  });
+}
+
+export async function checkSharedTaskAnswer(
+  token: string,
+  questionId: string,
+  answer: string
+) {
+  try {
+    const question = await prisma.question.findFirst({
+      where: {
+        id: questionId,
+        task: {
+          shareToken: token,
+          teacher: {
+            role: "teacher",
+            subscription: {
+              some: {
+                status: "ACTIVE",
+                endDate: {
+                  gt: new Date(),
+                },
+              },
+            },
+          },
+        },
+      },
+      select: {
+        correctAnswer: true,
+        options: true,
+      },
+    });
+
+    if (!question) {
+      throw new Error("Question not available");
+    }
+
+    if (!question.options.includes(answer)) {
+      throw new Error("Invalid answer");
+    }
+
+    return {
+      success: true,
+      isCorrect: answer === question.correctAnswer,
+      correctAnswer: question.correctAnswer,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: formatError(error),
+    };
+  }
+}
+
 
 
