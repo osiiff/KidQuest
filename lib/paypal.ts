@@ -1,7 +1,7 @@
 const base = process.env.PAYPAL_API_URL || "https://api-m.sandbox.paypal.com";
 
 export const paypal = {
-    createOrder: async function createOrder(price: number) {
+    createOrder: async function createOrder(price: number, requestId: string) {
         const accessToken = await generateAccessToken();
         const url = `${base}/v2/checkout/orders`;
 
@@ -9,6 +9,7 @@ export const paypal = {
             method: 'POST',
             headers: {
                 'Content-type': 'application/json',
+                'PayPal-Request-Id': requestId,
                 Authorization: `Bearer ${accessToken}`
             },
             body: JSON.stringify({
@@ -25,9 +26,13 @@ export const paypal = {
         });
         return handleResponse(response);
     },
+    getOrder: async function getOrder(orderId: string) {
+        const accessToken = await generateAccessToken();
+        return handleResponse(await fetch(`${base}/v2/checkout/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }));
+    },
     capturePayment: async function capturePayment(orderId: string) {
         const accessToken = await generateAccessToken();
-        const url = `${base}/v2/checkout/orders/${orderId}/capture`;
+        const url = `${base}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`;
 
         const response = await fetch(url, {
             method: 'POST',
@@ -61,8 +66,7 @@ async function handleResponse(response: Response) {
     if(response.ok) {
             return response.json();
         } else {
-            const errorMessage = await response.text();
-            throw new Error(errorMessage);
+            throw new Error(`PayPal request failed (${response.status})`);
         }
 }
 

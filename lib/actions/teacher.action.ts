@@ -34,6 +34,7 @@ export async function createTeacherTask(data: z.infer<typeof insertTasksSchema>)
         await prisma.task.create({
             data: {
                 ...task,
+                slug: `${task.slug}-${randomUUID()}`,
                 teacherId: teacher.id
             },
         });
@@ -312,6 +313,7 @@ export async function shareTeacherTask(taskId: string) {
 }
 
 export async function getSharedTask(token: string) {
+  if (!z.uuid().safeParse(token).success) return null;
   return await prisma.task.findFirst({
     where: {
       shareToken: token,
@@ -354,6 +356,9 @@ export async function checkSharedTaskAnswer(
   answer: string
 ) {
   try {
+    z.uuid().parse(token);
+    z.string().min(1).max(128).parse(questionId);
+    z.string().min(1).max(10000).parse(answer);
     const question = await prisma.question.findFirst({
       where: {
         id: questionId,
@@ -397,6 +402,34 @@ export async function checkSharedTaskAnswer(
       message: formatError(error),
     };
   }
+}
+
+export async function disableShareLink(taskId: string) {
+    try {
+        const teacher = await requireTeacher();
+
+        await prisma.task.update({
+            where: {
+                id: taskId,
+                teacherId: teacher.id
+            },
+            data: {
+                shareToken: null
+            },
+        });
+
+        revalidatePath('/teacher/subjects');
+
+        return {
+            success: true,
+            message: 'Share link disabled'
+        }
+    } catch (error) {
+        return {
+            success: false,
+            message: formatError(error)
+        }
+    }
 }
 
 

@@ -5,6 +5,9 @@ import { ChoosingAgeSelect } from "./choosing-age-select";
 
 const ChoosingAge = async () => {
     const tasks = await prisma.task.findMany({
+        where: {
+            teacherId: null
+        },
         select: {
             ageGroup: true,
         }   

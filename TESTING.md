@@ -1,0 +1,19 @@
+﻿# KidQuest test environment
+
+The test runners require a **dedicated, empty test database** named `kidsquest_test` (or `kidsquest_test_<suffix>`). Do not use a production database or a clone containing real user data. The test guard also rejects matching remote hosts in the existing environment files, including Neon pooler aliases. This is a safeguard, not proof that a database contains no production data: use a separate Neon project and credentials restricted to it.
+
+1. Create a new empty Neon project and a database named `kidsquest_test`; choose its own role and endpoint. Obtain the Postgres connection string from **Connect**. See https://neon.com/docs/connect/connect-from-any-app.
+2. Put it in the ignored `.env.test` file as `TEST_DATABASE_URL=postgresql://.../kidsquest_test?...`. Keep the connection string and passwords out of commits, screenshots and chat. The file `.env.test.example` contains no credentials.
+3. Run `npm run test:db:init` once. It checks the configured endpoint, actual database name and an empty public schema, then creates the current Prisma schema without running migration history. It refuses to modify a non-empty schema; it never resets or drops data. This database is for testing only and has no Prisma migration history.
+4. Run `npm run test:integration` and `npm run test:e2e`. The E2E runner starts its own Next server on `127.0.0.1:3217` with the test URL and a test-only auth secret. Ensure the port is free. E2E creates uniquely named synthetic records and leaves them in the test database; no automatic deletion is performed. Browser test output is in ignored `test-results/`.
+5. Run `npm run test:unit` for isolated tests. To list E2E cases without running them, use `npm run test:e2e -- --list` after configuring a valid test URL.
+
+These E2E and integration suites are a starting point, not complete coverage. In particular they do not yet test CRUD forms, full share-link lifecycle in the browser, payment concurrency against PostgreSQL, or the full PayPal checkout. They must be executed against the dedicated database before relying on them.
+
+## PayPal Sandbox
+
+Use only Sandbox credentials and sandbox buyer accounts; never place live credentials in `.env.test` or source control. If needed for checkout, put only Sandbox app credentials in the ignored `.env.test` as `TEST_PAYPAL_CLIENT_ID` and `TEST_PAYPAL_APP_SECRET`; the runner replaces inherited PayPal credentials with these values or non-working placeholders. The prior smoke check created an unapproved sandbox order and verified repeated creation returned the same order. It did not capture a payment. For the full checkout, use the PayPal Developer Dashboard under Testing Tools > Sandbox Accounts and use the **personal** buyer account with the sandbox app's business seller account. See https://developer.paypal.com/sandbox-testing/accounts. Confirm the application endpoint is `https://api-m.sandbox.paypal.com` and the client ID belongs to the Sandbox app before approving. Complete a test checkout only against the test DB, then inspect the resulting order and subscription. Never share credentials in chat.
+
+## Uncertain payments
+
+When order creation remains uncertain after the idempotency window, stop automated retries. An authorized operator should locate the order using the Sandbox or live merchant dashboard as appropriate, request ID, time, amount and account; verify the order ID, captured status, currency, amount and ownership against the pending subscription. Preserve evidence and escalate ambiguous cases. Do not retry capture or change a subscription based on a client screenshot, and do not manually mark it active until a reviewed reconciliation procedure and transaction are available. PayPal request IDs expire: https://developer.paypal.com/api/rest/requests/.

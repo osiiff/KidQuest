@@ -9,6 +9,7 @@ import { prisma } from "../prisma";
 import { formatError } from "../format-error";
 import z from "zod";
 import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/auth-guard";
 import { Prisma } from "../generated/prisma/client";
 
 export async function signWithCredentials(prevState: unknown, formData: FormData) {
@@ -75,8 +76,12 @@ export async function signUpUser(prevState: unknown, formData: FormData) {
 } 
 
 export async function getUserById(userId: string) {
+    const session = await auth();
+    if (!session?.user?.id) throw new Error("Unauthorized");
+    if (session.user.id !== userId) await requireAdmin();
     const user = await prisma.user.findFirst({
-        where: {id: userId}
+        where: {id: userId},
+        select: { id: true, name: true, email: true, role: true, paymentMethod: true }
     });
 
     if(!user) throw new Error('User not found')
@@ -88,8 +93,9 @@ export async function updateUserPaymentMethod(data: z.infer<typeof paymentMethod
 
         const session = await auth();
 
+        if (!session?.user?.id) throw new Error("Unauthorized");
         const currentUser = await prisma.user.findFirst({
-            where: {id: session?.user?.id}
+            where: {id: session.user.id}
         });
 
         if(!currentUser) throw new Error('User not found');
@@ -162,6 +168,7 @@ export async function getAllUsers({
 }: {
     query: string
 }) {
+    await requireAdmin();
     const queryFilter = query && query !== 'all' ? {
           name: {
             contains: query,
@@ -176,6 +183,7 @@ export async function getAllUsers({
         orderBy: {
             createdAt: 'desc'
         },
+        select: { id: true, name: true, email: true, role: true, createdAt: true }
     });
 
     const dataCount = await prisma.user.count();
@@ -188,6 +196,7 @@ export async function getAllUsers({
 
 export async function deleteUser(id: string) {
     try {
+        await requireAdmin();
         await prisma.user.delete({
             where: {
                 id
@@ -208,6 +217,8 @@ export async function deleteUser(id: string) {
 
 export async function updateUser(user: z.infer<typeof updateUserSchema>) {
     try {
+        await requireAdmin();
+        user = updateUserSchema.parse(user);
         await prisma.user.update({
             where: {
                 id: user.id,

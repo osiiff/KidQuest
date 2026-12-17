@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { PAYMENT_METHODS } from './constants';
 import { SubscriptionPlan } from './generated/prisma/enums';
 
@@ -84,3 +84,5 @@ export const updateUserSchema = updateProfileSchema.extend({
     id: z.string().min(1, 'ID is required'),
     role: z.string().min(1, 'Role is required')
 })
+
+

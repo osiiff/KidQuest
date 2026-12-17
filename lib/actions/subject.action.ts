@@ -1,6 +1,6 @@
 "use server";
 
-import "dotenv/config";
+import { requireAdmin } from "@/auth-guard";
 import { prisma } from "../prisma";
 import { Prisma } from "../generated/prisma/client";
 import { formatError } from "../format-error";
@@ -28,7 +28,8 @@ export async function getLatestSubjects({
         include: {
             tasks: {
                 where: {
-                    ...filtered
+                    ...filtered,
+                    teacherId: null
                 }
             },
         },
@@ -38,9 +39,10 @@ export async function getLatestSubjects({
 }
 
 export async function getTaskBySlug(slug: string) {
-    const task = prisma.task.findFirst({
+    const task = await prisma.task.findFirst({
         where: {
             slug,
+            teacherId: null
         },
         include: {
             subject: true,
@@ -62,6 +64,7 @@ export async function getTaskById(taskId: string) {
     const task = prisma.task.findFirst({
         where: {
             id: taskId,
+            teacherId: null
         },
         include: {
             subject: true,
@@ -80,7 +83,7 @@ export async function getSubjectBySlug(slug: string) {
             slug,
         },
         include: {
-            tasks: true
+            tasks: { where: { teacherId: null } }
         }
     });
 
@@ -99,6 +102,7 @@ export async function getSubjectById(subjectId: string) {
 } 
 
 export async function getQuestionById(questionId: string) {
+    await requireAdmin();
     const question = prisma.question.findFirst({
         where: {
             id: questionId,
@@ -111,10 +115,7 @@ export async function getQuestionById(questionId: string) {
 
 export async function getTaskByGroup(ageGroup: string) {
   const tasks = await prisma.task.findMany({
-    where: 
-        ageGroup === 'all' ? undefined : {
-            ageGroup,
-        },
+    where: { teacherId: null, ...(ageGroup === 'all' ? {} : { ageGroup }) },
 
     include: {
         subject: true,
@@ -137,6 +138,7 @@ type SalesDataType = {
 
 
 export async function getDashboardSummary() {
+    await requireAdmin();
   
   const usersCount = await prisma.user.count();
 
@@ -224,6 +226,7 @@ export async function getAllSubjects({
     query: string,
 }) {
 
+    await requireAdmin();
     const searchText = query.trim();
 
     const textFilter = {
@@ -271,6 +274,7 @@ export async function getAllSubjects({
 
 export async function deleteSubject(id: string) {
     try {
+        await requireAdmin();
         const subjectExists = await prisma.subject.findFirst({
         where: {
             id
@@ -302,9 +306,11 @@ export async function deleteSubject(id: string) {
 
 export async function deleteTask(id: string) {
     try {
+        await requireAdmin();
         const taskExists = await prisma.task.findFirst({
         where: {
-            id
+            id,
+            teacherId: null
         }
     });
 
@@ -333,6 +339,7 @@ export async function deleteTask(id: string) {
 
 export async function deleteQuestion(id: string) {
     try {
+        await requireAdmin();
         const questionExists = await prisma.question.findFirst({
         where: {
             id
@@ -364,6 +371,7 @@ export async function deleteQuestion(id: string) {
 
 export async function createSubject(data: z.infer<typeof insertSubjectsSchema>) {
     try {
+        await requireAdmin();
         const subject = insertSubjectsSchema.parse(data);
 
         await prisma.subject.create({
@@ -387,6 +395,7 @@ export async function createSubject(data: z.infer<typeof insertSubjectsSchema>) 
 
 export async function createTask(data: z.infer<typeof insertTasksSchema>) {
     try {
+        await requireAdmin();
         const task = insertTasksSchema.parse(data);
 
         await prisma.task.create({
@@ -410,6 +419,7 @@ export async function createTask(data: z.infer<typeof insertTasksSchema>) {
 
 export async function createQuestion(data: z.infer<typeof insertQuestionSchema>) {
     try {
+        await requireAdmin();
         const question = insertQuestionSchema.parse(data);
 
         await prisma.question.create({
@@ -433,6 +443,7 @@ export async function createQuestion(data: z.infer<typeof insertQuestionSchema>)
 
 export async function updateSubject(data: z.infer<typeof updateSubjectsSchema>) {
     try {
+        await requireAdmin();
         const subject = updateSubjectsSchema.parse(data);
 
         const subjectExists = await prisma.subject.findFirst({
@@ -467,11 +478,13 @@ export async function updateSubject(data: z.infer<typeof updateSubjectsSchema>) 
 
 export async function updateTask(data: z.infer<typeof updateTasksSchema>) {
     try {
+        await requireAdmin();
         const task = updateTasksSchema.parse(data);
 
         const taskExists = await prisma.task.findFirst({
             where: {
-                id: task.id
+                id: task.id,
+                teacherId: null
             }
         });
 
@@ -501,6 +514,7 @@ export async function updateTask(data: z.infer<typeof updateTasksSchema>) {
 
 export async function updateQuestion(data: z.infer<typeof updateQuestionSchema>) {
     try {
+        await requireAdmin();
         const question = updateQuestionSchema.parse(data);
 
         const questionExists = await prisma.question.findFirst({
@@ -534,6 +548,7 @@ export async function updateQuestion(data: z.infer<typeof updateQuestionSchema>)
 }
 
 export async function getSubjectsSummary() {
+    await requireAdmin();
     const subjectsCount = await prisma.subject.count();
     const tasksCount = await prisma.task.count();
     const questionsCount = await prisma.question.count();

@@ -1,12 +1,9 @@
-import { redirect } from "next/navigation";
 import { auth } from "./auth";
-
+import { prisma } from "./lib/prisma";
 export async function requireAdmin() {
-    const session = await auth();
-
-    if (session?.user?.role !== 'admin') {
-        redirect('/unauthorized');
-    }
-
-    return session;
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
+  if (user?.role !== "admin") throw new Error("Access denied");
+  return session;
 }

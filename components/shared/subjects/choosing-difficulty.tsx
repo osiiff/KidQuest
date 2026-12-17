@@ -8,6 +8,9 @@ const ChoosingDifficulty = async () => {
                     id: true,
                     slug: true,
                     difficulty: true,
+                },
+                where: {
+                    teacherId: null
                 }   
             })
 

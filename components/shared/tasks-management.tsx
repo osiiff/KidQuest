@@ -212,7 +212,7 @@ const TasksManagement = ({
                             </Link>
                           </button>
                           {isTeacher && (
-                                <ShareTaskButton taskId={task.id} />
+                                <ShareTaskButton taskId={task.id} shareToken={task.shareToken} />
                             )}
                         </div>
                       </CollapsibleContent>

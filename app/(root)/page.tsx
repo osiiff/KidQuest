@@ -3,6 +3,8 @@ import HomePageInfoCards from "@/components/shared/homepage-components/home-page
 import SubjectList from "@/components/shared/subjects/subject-list";
 import { getLatestSubjects } from "@/lib/actions/subject.action";
 
+export const dynamic = "force-dynamic";
+
 const HomePage = async () => {
 
   const subjects = await getLatestSubjects()

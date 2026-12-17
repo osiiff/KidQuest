@@ -34,6 +34,7 @@ function profileAction({ session = { user: { id: "test-user" } }, failWrite = fa
   const events = [];
   const { updateProfile } = loadModule("lib/actions/user.actions.ts", {
     "../validators": { updateProfileSchema: { parse: (value) => value } },
+    "@/auth-guard": { requireAdmin: async () => { throw new Error("Access denied"); } },
     "@/auth": {
       auth: async () => session,
       updateSession: async (value) => { events.push(["session", value]); },

@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdmin } from "@/auth-guard";
 import { auth, updateSession } from "@/auth";
 import { prisma } from "../prisma";
 import z from "zod";
@@ -15,8 +16,9 @@ export async function createUserSubscription(
   try {
     const session = await auth();
 
+    if (!session?.user?.id) throw new Error("Unauthorized");
     const currentUser = await prisma.user.findFirst({
-      where: { id: session?.user?.id },
+      where: { id: session.user.id },
     });
 
     if (!currentUser) throw new Error("User not found");
@@ -79,23 +81,41 @@ export async function createSubscriptionPayment() {
     const latestSubscription = await getMyPendingSubscription();
     if (!latestSubscription) throw new Error("Subscription is not found");
 
-    const paypalOrder = await paypal.createOrder(
-      latestSubscription.price.toNumber(),
-    );
-
-    await prisma.subscription.update({
-      where: {
-        id: latestSubscription.id,
-      },
-      data: {
-        providerPaymentId: paypalOrder.id,
-      },
+    const marker = `creating:${latestSubscription.id}`;
+    await prisma.subscription.updateMany({
+      where: { id: latestSubscription.id, userId, status: "PENDING", providerPaymentId: null },
+      data: { providerPaymentId: marker },
     });
+    const pending = await prisma.subscription.findFirst({
+      where: { id: latestSubscription.id, userId, status: "PENDING" },
+    });
+    if (!pending?.providerPaymentId) throw new Error("Subscription is not pending");
+    let orderId = pending.providerPaymentId;
+    if (orderId === marker) {
+      // PayPal keeps create-order idempotency keys for a limited time. Never
+      // retry an uncertain attempt after that window has nearly elapsed.
+      if (Date.now() - pending.updatedAt.getTime() > 5 * 60 * 60 * 1000) {
+        throw new Error("Payment creation requires manual reconciliation");
+      }
+      const created = z.object({ id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/) }).parse(
+        await paypal.createOrder(pending.price.toNumber(), pending.id),
+      );
+      await prisma.subscription.updateMany({
+        where: { id: pending.id, userId, status: "PENDING", providerPaymentId: marker },
+        data: { providerPaymentId: created.id },
+      });
+      const saved = await prisma.subscription.findFirst({
+        where: { id: pending.id, userId, status: "PENDING" },
+        select: { providerPaymentId: true },
+      });
+      if (saved?.providerPaymentId !== created.id) throw new Error("Payment creation requires reconciliation");
+      orderId = created.id;
+    }
 
     return {
       success: true,
       subscriptionId: latestSubscription.id,
-      paypalOrderId: paypalOrder.id,
+      paypalOrderId: orderId,
     };
   } catch (error) {
     return {
@@ -112,24 +132,25 @@ export async function approveSubscriptionPayment(data: { orderId: string }) {
 
     if (!userId) return undefined;
 
+    const orderId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/).parse(data.orderId);
     const latestSubscription = await prisma.subscription.findFirst({
-      where: {
-        userId,
-        providerPaymentId: data.orderId,
-        status: "PENDING",
-      },
+      where: { userId, providerPaymentId: orderId },
     });
     if (!latestSubscription) throw new Error("Subscription is not found");
 
-    const captureData = await paypal.capturePayment(data.orderId);
-
-    if (
-      !captureData ||
-      captureData.id !== latestSubscription.providerPaymentId ||
-      captureData.status !== "COMPLETED"
-    ) {
-      throw new Error("Error in PayPal payment");
+    if (latestSubscription.status === "ACTIVE") {
+      await updateSession({});
+      return { success: true, message: "Subscription already activated" };
     }
+    if (latestSubscription.status !== "PENDING") throw new Error("Subscription is not pending");
+    let captureData;
+    try { captureData = await paypal.capturePayment(orderId); }
+    catch { captureData = await paypal.getOrder(orderId); }
+    const order = z.object({
+      id: z.string(), status: z.literal("COMPLETED"),
+      purchase_units: z.array(z.object({ payments: z.object({ captures: z.array(z.object({ status: z.literal("COMPLETED"), amount: z.object({ currency_code: z.literal("USD"), value: z.string() }) })).length(1) }) })).length(1),
+    }).parse(captureData);
+    if (order.id !== latestSubscription.providerPaymentId || !new Prisma.Decimal(order.purchase_units[0].payments.captures[0].amount.value).equals(latestSubscription.price)) throw new Error("PayPal payment details do not match subscription");
 
     const startDate = new Date();
     const endDate = new Date(startDate);
@@ -143,10 +164,8 @@ export async function approveSubscriptionPayment(data: { orderId: string }) {
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.subscription.update({
-        where: {
-          id: latestSubscription.id,
-        }, 
+      const activated = await tx.subscription.updateMany({
+        where: { id: latestSubscription.id, status: "PENDING", providerPaymentId: orderId }, 
         data: {
           status: 'ACTIVE',
           startDate,
@@ -154,6 +173,11 @@ export async function approveSubscriptionPayment(data: { orderId: string }) {
         },
       });
 
+      if (activated.count === 0) {
+        const current = await tx.subscription.findFirst({ where: { id: latestSubscription.id, userId, status: "ACTIVE", providerPaymentId: orderId } });
+        if (!current) throw new Error("Subscription activation failed");
+        return;
+      }
       await tx.user.updateMany({
         where: {
           id: userId,
@@ -182,7 +206,7 @@ export async function approveSubscriptionPayment(data: { orderId: string }) {
 
 export async function getMySubscriptions() {
   const session = await auth();
-    if(!session) throw new Error('User is not authenticated');
+    if(!session?.user?.id) throw new Error('User is not authenticated');
 
     const data = await prisma.subscription.findMany({
         where: {
@@ -204,6 +228,7 @@ export async function getAllSubscriptions({
   query: string
 }) {
 
+  await requireAdmin();
   const queryFilter = query && query !== 'all' ? {
     user: {
       name: {
@@ -249,6 +274,7 @@ export async function getAllSubscriptions({
 
 export async function deleteSubscription(id: string) {
   try {
+    await requireAdmin();
     await prisma.subscription.delete({
       where: {
         id,

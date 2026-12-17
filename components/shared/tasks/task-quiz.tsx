@@ -175,7 +175,7 @@ const TaskQuiz = ({questions, mode = 'normal', token}: TaskQuizProps) => {
 
                     {selectedAnswer && !isLastQuestion && (
                         <div className="mt-4 flex w-full min-w-0 justify-center">
-                            <button disabled={selectedAnswer !== null || isChecking} className="btn-primary flex min-h-12 items-center justify-center gap-2 px-3 py-3 text-base wrap-anywhere sm:px-6" onClick={() => handleNextQuestion()}>
+                            <button disabled={isChecking} className="btn-primary flex min-h-12 items-center justify-center gap-2 px-3 py-3 text-base wrap-anywhere sm:px-6" onClick={() => handleNextQuestion()}>
                                 Next question <ArrowBigRight className="shrink-0"/>
                             </button>
                         </div>

@@ -4,6 +4,7 @@ import { prisma } from "./lib/prisma";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compareSync } from "bcrypt-ts-edge";
 import type { NextAuthConfig } from "next-auth";
+import { signInFormSchema } from "./lib/validators";
 
 export const config = {
   pages: {
@@ -33,17 +34,18 @@ export const config = {
         password: { type: "password" },
       },
       async authorize(credentials) {
-        if (credentials == null) return null;
+        const parsed = signInFormSchema.safeParse(credentials);
+        if (!parsed.success) return null;
 
         const user = await prisma.user.findFirst({
           where: {
-            email: credentials.email as string,
+            email: parsed.data.email,
           },
         });
 
         if (user && user.password) {
           const isMatch = compareSync(
-            credentials.password as string,
+            parsed.data.password,
             user.password,
           );
 
