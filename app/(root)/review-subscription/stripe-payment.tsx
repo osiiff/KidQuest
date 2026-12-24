@@ -1,8 +1,10 @@
 import {loadStripe} from '@stripe/stripe-js';
 import {Elements, LinkAuthenticationElement, PaymentElement, useElements, useStripe} from '@stripe/react-stripe-js';
 import { FormEvent, useState } from 'react';
-import { SERVER_URL } from '@/lib/constants';
 import { formatCurrency } from '@/lib/utils';
+
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY as string);
+
 
 const StripeForm = ({subscriptionId, priceInCents}: {subscriptionId: string, priceInCents: number}) => {
     const stripe = useStripe();
@@ -22,7 +24,7 @@ const StripeForm = ({subscriptionId, priceInCents}: {subscriptionId: string, pri
         stripe.confirmPayment({
             elements,
             confirmParams: {
-                return_url: `${SERVER_URL}/subscription/${subscriptionId}/stripe-payment-success`
+                return_url: `${window.location.origin}/subscription/${subscriptionId}/success`
             }
         }).then(({error}) => {
             if (error?.type === 'card_error' || error?.type === 'validation_error') {
@@ -66,11 +68,6 @@ const StripePayment = ({priceInCents, subscriptionId, clientSecret}: {
     subscriptionId: string,
     clientSecret: string,
 }) => {
-
-    const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY as string);
-
-
-
     return (
         <Elements
         options={{

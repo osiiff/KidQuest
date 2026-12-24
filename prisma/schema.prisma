@@ -129,6 +129,7 @@ model Subscription {
   user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
   autoRenew     Boolean @default(false)
   providerPaymentId     String?
+  stripePaymentIntentId String? @unique
   createdAt     DateTime @default(now()) @db.Timestamp(6)
   updatedAt     DateTime @updatedAt
 }

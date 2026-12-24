@@ -10,6 +10,16 @@ import { formatError } from "../format-error";
 import { paypal } from "../paypal";
 import { revalidatePath } from "next/cache";
 
+export async function getSubscriptionById(id: string) {
+  const userId = (await auth())?.user?.id;
+  if (!userId || !z.uuid().safeParse(id).success) return null;
+
+  return prisma.subscription.findFirst({
+    where: { id, userId },
+    select: { id: true, status: true, price: true, stripePaymentIntentId: true },
+  });
+}
+
 export async function createUserSubscription(
   data: z.infer<typeof subscriptionPlanSchema>,
 ) {

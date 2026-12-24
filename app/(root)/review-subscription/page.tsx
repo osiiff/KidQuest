@@ -10,10 +10,13 @@ import Link from "next/link";
 import { getMyPendingSubscription } from "@/lib/actions/subscription.actions";
 import { ReviewSubscriptionButton } from "./review-subscription-button";
 import Stripe from 'stripe';
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "Review",
 };
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 const ReviewSubscriptionPage = async () => {
   const chosenSubscription = await getMyPendingSubscription();
@@ -42,17 +45,56 @@ const ReviewSubscriptionPage = async () => {
 
   let client_secret = null;
 
-    if(user.paymentMethod === 'Stripe' && !chosenSubscription.providerPaymentId) {
-        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
-        const paymentIntent = await stripe.paymentIntents.create({
-            amount: Math.round(Number(selectedPlan.price) * 100),
-            currency: 'USD',
-            metadata: {
-                orderId: chosenSubscription.id
-            },
+    if(
+      user.paymentMethod === 'Stripe' &&
+      !chosenSubscription.providerPaymentId &&
+      chosenSubscription.status === 'PENDING' && 
+      chosenSubscription.userId === userId
+    ) {
+      let paymentIntent: Stripe.PaymentIntent;
+
+      if(chosenSubscription.stripePaymentIntentId) {
+        paymentIntent = await stripe.paymentIntents.retrieve(
+          chosenSubscription.stripePaymentIntentId
+        );
+      } else {
+        paymentIntent = await stripe.paymentIntents.create({
+          amount: chosenSubscription.price.mul(100).toNumber(),
+          currency: 'usd',
+          metadata: {
+            subscriptionId: chosenSubscription.id
+          },
+        }, {
+          idempotencyKey: `subscription-${chosenSubscription.id}`
         });
 
-        client_secret = paymentIntent.client_secret;
+        await prisma.subscription.update({
+          where: {
+            id: chosenSubscription.id,
+            userId,
+            status: 'PENDING'
+          },
+          data: {
+            stripePaymentIntentId: paymentIntent.id,
+          },
+        });
+      }
+
+      if(paymentIntent.status === 'succeeded') {
+        redirect(`/subscription/${chosenSubscription.id}/success?payment_intent=${paymentIntent.id}`);
+      }
+
+      if(paymentIntent.status === 'canceled') {
+        return <p>Payment canceled.</p>
+      }
+
+      if(
+        paymentIntent.status === 'processing' || paymentIntent.status === 'requires_capture'
+      ) {
+        return <p>Payment is being processed</p>
+      }
+
+      client_secret = paymentIntent.client_secret;
 
     }
 
