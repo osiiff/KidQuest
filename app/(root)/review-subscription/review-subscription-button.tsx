@@ -3,6 +3,7 @@
 import { approveSubscriptionPayment, createSubscriptionPayment } from "@/lib/actions/subscription.actions";
 import {PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer} from '@paypal/react-paypal-js'
 import { toast } from "sonner";
+import StripePayment from "./stripe-payment";
 
 function PrintLoadingState() {
     const [{isPending, isRejected}] = usePayPalScriptReducer();
@@ -20,7 +21,19 @@ function PrintLoadingState() {
     return null;
 }
 
-export function ReviewSubscriptionButton({paypalClientId}: {paypalClientId: string}) {
+export function ReviewSubscriptionButton({
+    paypalClientId, 
+    stripeClientSecret,
+    paymentMethod,
+    subscriptionId,
+    priceInCents
+}: {
+    paypalClientId: string, 
+    stripeClientSecret: string | null,
+    paymentMethod: string | null,
+    subscriptionId: string,
+    priceInCents: number
+}) {
     const handleCreatePayPalOrder = async () => {
         const result = await createSubscriptionPayment();
 
@@ -46,11 +59,20 @@ export function ReviewSubscriptionButton({paypalClientId}: {paypalClientId: stri
     }
 
     return (
-        <PayPalScriptProvider options={{clientId: paypalClientId, currency: 'USD'}}>
-            <div className="w-full min-w-0 wrap-anywhere">
+        <div className="w-full min-w-0 wrap-anywhere">
+        {paymentMethod === 'PayPal' && (
+            <PayPalScriptProvider options={{clientId: paypalClientId, currency: 'USD'}}>
                 <PrintLoadingState/>
                 <PayPalButtons className="w-full min-w-0" style={{layout: 'vertical', height: 45}} createOrder={handleCreatePayPalOrder} onApprove={handleApprovePayPalOrder}/>
-            </div>
         </PayPalScriptProvider>
+        )}
+        {paymentMethod === 'Stripe' && stripeClientSecret && (
+            <StripePayment 
+                priceInCents={priceInCents}
+                subscriptionId={subscriptionId}
+                clientSecret={stripeClientSecret}
+            />
+        )}
+        </div>
     );
 }

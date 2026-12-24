@@ -9,6 +9,7 @@ import { SUBSCRIPTION_PLANS } from "@/lib/constants";
 import Link from "next/link";
 import { getMyPendingSubscription } from "@/lib/actions/subscription.actions";
 import { ReviewSubscriptionButton } from "./review-subscription-button";
+import Stripe from 'stripe';
 
 export const metadata: Metadata = {
   title: "Review",
@@ -38,6 +39,22 @@ const ReviewSubscriptionPage = async () => {
   if (!paypalClientId) {
       throw new Error("PAYPAL_CLIENT_ID is not configured");
   }
+
+  let client_secret = null;
+
+    if(user.paymentMethod === 'Stripe' && !chosenSubscription.providerPaymentId) {
+        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
+        const paymentIntent = await stripe.paymentIntents.create({
+            amount: Math.round(Number(selectedPlan.price) * 100),
+            currency: 'USD',
+            metadata: {
+                orderId: chosenSubscription.id
+            },
+        });
+
+        client_secret = paymentIntent.client_secret;
+
+    }
 
   return (
     <div className="w-full min-w-0">
@@ -110,7 +127,13 @@ const ReviewSubscriptionPage = async () => {
                         {selectedPlan.autoRenew === true ? <Check className="size-6 shrink-0 text-mint"/> : <X className="size-6 shrink-0 text-red-700"/>}
                     </div>
                 </div>
-                <ReviewSubscriptionButton paypalClientId={paypalClientId}/>
+                <ReviewSubscriptionButton 
+                paypalClientId={paypalClientId} 
+                stripeClientSecret={client_secret}
+                paymentMethod={user.paymentMethod}
+                subscriptionId={chosenSubscription.id}
+                priceInCents={Math.round(Number(selectedPlan.price) * 100)}
+                />
             </CardContent>
         </Card>
       </div>
